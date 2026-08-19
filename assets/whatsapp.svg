@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160" width="200" height="160">
+  <rect width="200" height="160" fill="#075e54"/>
+  <circle cx="100" cy="65" r="34" fill="#25d366"/>
+  <!-- Phone icon inside bubble -->
+  <path d="M 85,52 C 83,52 81,54 81,56 C 81,68 91,80 103,80 C 105,80 107,78 107,76 L 104,70 C 103,69 101,69 100,70 L 98,72 C 94,69 92,67 89,63 L 91,61 C 92,60 92,58 91,57 Z" fill="#ffffff"/>
+  <rect x="25" y="125" width="150" height="24" rx="5" fill="rgba(37,211,102,0.85)"/>
+  <text x="100" y="141" fill="#ffffff" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">WHATSAPP WEB</text>
+</svg>

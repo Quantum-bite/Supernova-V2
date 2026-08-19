@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160" width="200" height="160">
+  <rect width="200" height="160" fill="#36393f"/>
+  <circle cx="100" cy="65" r="34" fill="#5865f2"/>
+  <!-- Discord controller shape -->
+  <path d="M 82,55 C 88,52 94,51 100,51 C 106,51 112,52 118,55 C 119,57 122,66 122,74 C 118,77 113,79 108,79 L 106,75 C 109,74 112,73 114,71 C 109,74 105,75 100,75 C 95,75 91,74 86,71 C 88,73 91,74 94,75 L 92,79 C 87,79 82,77 78,74 C 78,66 81,57 82,55 Z M 92,62 C 90,62 88,64 88,66 C 88,68 90,70 92,70 C 94,70 96,68 96,66 C 96,64 94,62 92,62 Z M 108,62 C 106,62 104,64 104,66 C 104,68 106,70 108,70 C 110,70 112,68 112,66 C 112,64 110,62 108,62 Z" fill="#ffffff"/>
+  <rect x="30" y="125" width="140" height="24" rx="5" fill="rgba(88,101,242,0.85)"/>
+  <text x="100" y="141" fill="#ffffff" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">DISCORD</text>
+</svg>

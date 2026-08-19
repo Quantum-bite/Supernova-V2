@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Supernova V2</title>
+<link rel="icon" href="favicon.ico" type="image/x-icon">
+<style>
+    html, body {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        width: 100%;
+        height: 100%;
+        background: #8fd0ff;
+        font-family: Arial, sans-serif;
+        color: white;
+    }
+    canvas {
+        display: block;
+    }
+    #crosshair {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        width: 18px;
+        height: 18px;
+        margin: -9px 0 0 -9px;
+        pointer-events: none;
+    }
+    #crosshair::before, #crosshair::after {
+        content: '';
+        position: absolute;
+        background: rgba(255,255,255,0.85);
+        box-shadow: 0 0 2px rgba(0,0,0,0.6);
+    }
+    #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
+    #crosshair::after { top: 8px; left: 0; width: 18px; height: 2px; }
+
+    #backLink {
+        position: fixed;
+        top: 14px;
+        left: 14px;
+        z-index: 20;
+        background: #5e3b8f;
+        color: white;
+        border: none;
+        padding: 8px 16px;
+        font-size: 14px;
+        border-radius: 5px;
+        cursor: pointer;
+        text-decoration: none;
+    }
+    #backLink:hover { background: #7f5f9f; }
+
+    #hotbar {
+        position: fixed;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 6px;
+        z-index: 20;
+    }
+    .slot {
+        width: 52px;
+        height: 52px;
+        border: 2px solid rgba(255,255,255,0.5);
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        background: rgba(0,0,0,0.35);
+        font-size: 10px;
+        text-align: center;
+    }
+    .slot.active {
+        border-color: #fff;
+        box-shadow: 0 0 8px rgba(255,255,255,0.8);
+    }
+    .swatch {
+        width: 26px;
+        height: 26px;
+        border-radius: 3px;
+        margin-bottom: 2px;
+        border: 1px solid rgba(0,0,0,0.3);
+    }
+
+    #overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(20, 10, 40, 0.82);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        text-align: center;
+        z-index: 30;
+        cursor: pointer;
+    }
+    #overlay h1 { margin: 0 0 10px; }
+    #overlay p { margin: 4px 0; opacity: 0.9; }
+    #overlay .hint { margin-top: 20px; font-size: 20px; font-weight: bold; }
+</style>
+</head>
+<body>
+<button id="backLink" onclick="location.href='index.html'">&larr; Games</button>
+
+<div id="crosshair"></div>
+
+<div id="hotbar"></div>
+
+<div id="overlay">
+    <h1>Supernova V2</h1>
+    <p>WASD to move &middot; Mouse to look &middot; Space to jump</p>
+    <p>Left click: break block &middot; Right click: place block</p>
+    <p>1-5 or scroll: choose block &middot; F: toggle flight</p>
+    <div class="hint">Click to play</div>
+</div>
+
+<script type="module">
+import * as THREE from './js/three.module.js';
+import { PointerLockControls } from './js/PointerLockControls.js';
+
+// ---------- basic setup ----------
+const scene = new THREE.Scene();
+const skyColor = 0x8fd0ff;
+scene.background = new THREE.Color(skyColor);
+scene.fog = new THREE.Fog(skyColor, 25, 70);
+
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 200);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0x445533, 0.9);
+scene.add(hemiLight);
+const sunLight = new THREE.DirectionalLight(0xffffff, 0.8);
+sunLight.position.set(30, 50, 20);
+scene.add(sunLight);
+
+// ---------- block types ----------
+const BLOCK_TYPES = [
+    { name: 'Grass', color: 0x5fb14a },
+    { name: 'Dirt',  color: 0x8a5a35 },
+    { name: 'Stone', color: 0x8a8a8a },
+    { name: 'Wood',  color: 0x6f4a2b },
+    { name: 'Sand',  color: 0xe0d18c },
+];
+const LEAVES_COLOR = 0x3d8f3a;
+const materials = BLOCK_TYPES.map(b => new THREE.MeshLambertMaterial({ color: b.color }));
+const leavesMaterial = new THREE.MeshLambertMaterial({ color: LEAVES_COLOR, transparent: true, opacity: 0.95 });
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+// ---------- world data ----------
+const blocks = new Map();        // "x,y,z" -> mesh
+const heightMap = new Map();     // "x,z" -> top y (integer)
+const blockGroup = new THREE.Group();
+scene.add(blockGroup);
+
+function key(x, y, z) { return x + ',' + y + ',' + z; }
+function colKey(x, z) { return x + ',' + z; }
+
+function hash(x, y) {
+    const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+    return s - Math.floor(s);
+}
+function noise2D(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const n00 = hash(xi, yi), n10 = hash(xi + 1, yi);
+    const n01 = hash(xi, yi + 1), n11 = hash(xi + 1, yi + 1);
+    const nx0 = n00 * (1 - u) + n10 * u;
+    const nx1 = n01 * (1 - u) + n11 * u;
+    return nx0 * (1 - v) + nx1 * v;
+}
+function terrainHeight(x, z) {
+    return Math.floor(2 + noise2D(x * 0.12, z * 0.12) * 5);
+}
+
+function addBlockMesh(x, y, z, materialIndex, isLeaves) {
+    const mesh = new THREE.Mesh(boxGeo, isLeaves ? leavesMaterial : materials[materialIndex]);
+    mesh.position.set(x, y, z);
+    mesh.userData.materialIndex = materialIndex;
+    blockGroup.add(mesh);
+    blocks.set(key(x, y, z), mesh);
+    const ck = colKey(x, z);
+    if (!isLeaves) {
+        const cur = heightMap.get(ck);
+        if (cur === undefined || y > cur) heightMap.set(ck, y);
+    }
+    return mesh;
+}
+
+function removeBlockAt(x, y, z) {
+    const k = key(x, y, z);
+    const mesh = blocks.get(k);
+    if (!mesh) return;
+    blockGroup.remove(mesh);
+    blocks.delete(k);
+
+    const ck = colKey(x, z);
+    if (heightMap.get(ck) === y) {
+        let newTop;
+        for (let yy = y - 1; yy >= 0; yy--) {
+            if (blocks.has(key(x, yy, z))) { newTop = yy; break; }
+        }
+        if (newTop === undefined) heightMap.delete(ck); else heightMap.set(ck, newTop);
+    }
+}
+
+// ---------- generate terrain ----------
+const WORLD_RADIUS = 13;
+for (let x = -WORLD_RADIUS; x <= WORLD_RADIUS; x++) {
+    for (let z = -WORLD_RADIUS; z <= WORLD_RADIUS; z++) {
+        const h = terrainHeight(x, z);
+        for (let y = 0; y <= h; y++) {
+            let matIndex;
+            if (y === h) matIndex = 0;       // grass on top
+            else if (y >= h - 2) matIndex = 1; // dirt
+            else matIndex = 2;                // stone
+            addBlockMesh(x, y, z, matIndex, false);
+        }
+        if (h >= 2 && Math.random() < 0.025 && Math.abs(x) < WORLD_RADIUS - 2 && Math.abs(z) < WORLD_RADIUS - 2) {
+            const trunkHeight = 3 + Math.floor(Math.random() * 2);
+            for (let t = 1; t <= trunkHeight; t++) {
+                addBlockMesh(x, h + t, z, 3, false);
+            }
+            const topY = h + trunkHeight;
+            for (let dx = -1; dx <= 1; dx++) {
+                for (let dz = -1; dz <= 1; dz++) {
+                    for (let dy = 0; dy <= 1; dy++) {
+                        if (dx === 0 && dz === 0 && dy === 0) continue;
+                        if (Math.random() < 0.85) addBlockMesh(x + dx, topY + dy, z + dz, 3, true);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------- player ----------
+const EYE_HEIGHT = 1.7;
+const controls = new PointerLockControls(camera, document.body);
+scene.add(controls.getObject());
+
+function spawnPlayer() {
+    const h = terrainHeight(0, 0);
+    controls.getObject().position.set(0.5, h + 1 + EYE_HEIGHT, 0.5);
+}
+spawnPlayer();
+
+const overlay = document.getElementById('overlay');
+overlay.addEventListener('click', () => controls.lock());
+controls.addEventListener('lock', () => { overlay.style.display = 'none'; });
+controls.addEventListener('unlock', () => { overlay.style.display = 'flex'; });
+
+const keys = {};
+let flying = false;
+document.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (e.code === 'KeyF') flying = !flying;
+    const num = parseInt(e.key, 10);
+    if (num >= 1 && num <= BLOCK_TYPES.length) selectSlot(num - 1);
+});
+document.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+let selected = 0;
+function selectSlot(i) {
+    selected = i;
+    document.querySelectorAll('.slot').forEach((el, idx) => el.classList.toggle('active', idx === selected));
+}
+const hotbar = document.getElementById('hotbar');
+BLOCK_TYPES.forEach((b, i) => {
+    const slot = document.createElement('div');
+    slot.className = 'slot' + (i === 0 ? ' active' : '');
+    const swatch = document.createElement('div');
+    swatch.className = 'swatch';
+    swatch.style.background = '#' + b.color.toString(16).padStart(6, '0');
+    slot.appendChild(swatch);
+    const label = document.createElement('div');
+    label.textContent = (i + 1) + ' ' + b.name;
+    slot.appendChild(label);
+    slot.addEventListener('click', () => selectSlot(i));
+    hotbar.appendChild(slot);
+});
+
+document.addEventListener('wheel', (e) => {
+    let next = (selected + (e.deltaY > 0 ? 1 : -1)) % BLOCK_TYPES.length;
+    if (next < 0) next += BLOCK_TYPES.length;
+    selectSlot(next);
+});
+
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+const raycaster = new THREE.Raycaster();
+const REACH = 6;
+const centerVec = new THREE.Vector2(0, 0);
+
+document.addEventListener('mousedown', (e) => {
+    if (!controls.isLocked) return;
+    raycaster.setFromCamera(centerVec, camera);
+    const hits = raycaster.intersectObjects(blockGroup.children, false);
+    if (!hits.length || hits[0].distance > REACH) return;
+    const hit = hits[0];
+
+    if (e.button === 0) {
+        const p = hit.object.position;
+        removeBlockAt(Math.round(p.x), Math.round(p.y), Math.round(p.z));
+    } else if (e.button === 2) {
+        const normal = hit.face.normal;
+        const p = hit.object.position;
+        const nx = Math.round(p.x + normal.x);
+        const ny = Math.round(p.y + normal.y);
+        const nz = Math.round(p.z + normal.z);
+        if (!blocks.has(key(nx, ny, nz))) {
+            const camPos = controls.getObject().position;
+            const dist = Math.hypot(camPos.x - nx, camPos.y - ny, camPos.z - nz);
+            if (dist > 0.6) addBlockMesh(nx, ny, nz, selected, false);
+        }
+    }
+});
+
+// ---------- movement / physics ----------
+const velocity = new THREE.Vector3();
+const moveDir = new THREE.Vector3();
+const GRAVITY = 22;
+const JUMP_SPEED = 8;
+const WALK_SPEED = 6.5;
+const FLY_SPEED = 10;
+let onGround = false;
+let jumpQueued = false;
+
+document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') jumpQueued = true;
+});
+
+const clock = new THREE.Clock();
+
+function groundHeightAt(x, z) {
+    const h = heightMap.get(colKey(Math.round(x), Math.round(z)));
+    return h === undefined ? -1 : h;
+}
+
+function animate() {
+    requestAnimationFrame(animate);
+    const delta = Math.min(clock.getDelta(), 0.1);
+
+    if (controls.isLocked) {
+        moveDir.set(0, 0, 0);
+        if (keys['KeyW']) moveDir.z -= 1;
+        if (keys['KeyS']) moveDir.z += 1;
+        if (keys['KeyA']) moveDir.x -= 1;
+        if (keys['KeyD']) moveDir.x += 1;
+        if (moveDir.lengthSq() > 0) moveDir.normalize();
+
+        const speed = flying ? FLY_SPEED : WALK_SPEED;
+        const forward = new THREE.Vector3();
+        camera.getWorldDirection(forward);
+        forward.y = 0; forward.normalize();
+        const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
+
+        const move = new THREE.Vector3();
+        move.addScaledVector(forward, -moveDir.z);
+        move.addScaledVector(right, moveDir.x);
+        if (move.lengthSq() > 0) move.normalize();
+
+        const obj = controls.getObject();
+
+        if (flying) {
+            velocity.y = 0;
+            let vy = 0;
+            if (keys['Space']) vy += 1;
+            if (keys['ShiftLeft'] || keys['ShiftRight']) vy -= 1;
+            obj.position.x += move.x * speed * delta;
+            obj.position.z += move.z * speed * delta;
+            obj.position.y += vy * speed * delta;
+        } else {
+            velocity.y -= GRAVITY * delta;
+            obj.position.x += move.x * speed * delta;
+            obj.position.z += move.z * speed * delta;
+            obj.position.y += velocity.y * delta;
+
+            const groundY = groundHeightAt(obj.position.x, obj.position.z) + 1 + EYE_HEIGHT;
+            if (obj.position.y <= groundY) {
+                obj.position.y = groundY;
+                velocity.y = 0;
+                onGround = true;
+            } else {
+                onGround = false;
+            }
+            if (jumpQueued && onGround) {
+                velocity.y = JUMP_SPEED;
+                onGround = false;
+            }
+        }
+        jumpQueued = false;
+    }
+
+    renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
