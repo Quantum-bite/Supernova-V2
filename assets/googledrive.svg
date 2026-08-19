@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160" width="200" height="160">
+  <rect width="200" height="160" fill="#1f2937"/>
+  <!-- Drive triangle -->
+  <polygon points="70,95 90,55 125,55 105,95" fill="#fbbd05"/>
+  <polygon points="90,55 125,55 145,95 110,95" fill="#4285f4"/>
+  <polygon points="70,95 105,95 125,95 90,95" fill="#34a853"/>
+  <rect x="25" y="125" width="150" height="24" rx="5" fill="rgba(66,133,244,0.85)"/>
+  <text x="100" y="141" fill="#ffffff" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">GOOGLE DRIVE</text>
+</svg>

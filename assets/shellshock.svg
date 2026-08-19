@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160" width="200" height="160">
+  <rect width="200" height="160" fill="#2d3748"/>
+  <!-- Egg shape -->
+  <ellipse cx="100" cy="70" rx="30" ry="38" fill="#fbd38d"/>
+  <!-- Shell shocker goggles -->
+  <rect x="80" y="55" width="40" height="14" rx="7" fill="#1a202c"/>
+  <circle cx="90" cy="62" r="4" fill="#63b3ed"/>
+  <circle cx="110" cy="62" r="4" fill="#63b3ed"/>
+  <rect x="25" y="125" width="150" height="24" rx="5" fill="rgba(237,137,54,0.85)"/>
+  <text x="100" y="141" fill="#ffffff" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">SHELL SHOCKERS</text>
+</svg>
